@@ -1,0 +1,39 @@
+appId: com.myconnection.app
+productName: My Connection
+copyright: Copyright © 2026 Dercio Bobo
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.map'
+  - '!**/{tests,test,__tests__,docs,example,examples}/**'
+  - '!**/*.{md,markdown,ts,d.ts,tsbuildinfo}'
+asarUnpack:
+  # ssh2 launches this helper to talk to Pageant; executables cannot run from inside the asar archive.
+  - node_modules/ssh2/util/pagent.exe
+  - resources/**
+# ssh2's native addons are optional; the pure JavaScript fallback is used.
+npmRebuild: false
+nodeGypRebuild: false
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: My Connection
+  artifactName: ${productName}-Setup-${version}.${ext}
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: ${productName}-Portable-${version}.${ext}
