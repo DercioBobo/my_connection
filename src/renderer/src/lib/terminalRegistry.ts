@@ -6,6 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { api } from './api'
+import { enableClickToMove } from './clickToMove'
 import { stopWatching, watchCommands } from './commandCapture'
 import { forgetSession } from './remoteDirs'
 import { matchShortcut } from './shortcuts'
@@ -141,8 +142,22 @@ export function createTerminal(sessionId: string, opts: TermOptions): void {
     sentCols: 0,
     sentRows: 0
   }
+  let copyHeld = false
   // App shortcuts are handled by the window listener; xterm must ignore them.
   term.attachCustomKeyEventHandler((e) => {
+    // Ctrl+C copies when text is selected; otherwise it interrupts, as in any shell. Keeping the
+    // keys down after a copy must not interrupt either.
+    if (e.type === 'keydown' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c') {
+      if (!e.repeat) copyHeld = term.hasSelection()
+      if (copyHeld) {
+        e.preventDefault()
+        if (!e.repeat) {
+          void api.app.writeClipboard(term.getSelection())
+          term.clearSelection()
+        }
+        return false
+      }
+    }
     if (e.type === 'keydown' && interceptors.get(sessionId)?.(e)) {
       e.preventDefault()
       return false
@@ -151,6 +166,7 @@ export function createTerminal(sessionId: string, opts: TermOptions): void {
   })
   term.onData((data) => api.ssh.write(sessionId, data))
   watchCommands(sessionId, term)
+  enableClickToMove(sessionId, term, el, (data) => api.ssh.write(sessionId, data))
   term.onTitleChange((title) => titleListener(sessionId, title))
   term.parser.registerOscHandler(7, (data) => {
     try {

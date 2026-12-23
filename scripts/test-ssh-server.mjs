@@ -113,9 +113,48 @@ const HELP = [
   '  colors      print ANSI colours',
   '  utf8        print UTF-8 text',
   '  seq N       print numbers 1..N (try seq 200000)',
+  '  edit        a tiny full-screen editor (arrows move, Ctrl+X leaves)',
   '  clear       clear the screen',
   '  exit        end the session'
 ].join('\r\n')
+
+/** Arrow keys as nano does them: → at the end of a line goes to the next one, a tab is one step. */
+function runEditor(stream, log, onExit) {
+  const lines = ['first line of the file', 'short', '\tindented with a tab', 'the last line']
+  let row = 0
+  let col = 0
+  const show = (s) => s.replace(/\t/g, '        ')
+  const draw = () => {
+    stream.write('\x1b[?25l\x1b[H' + lines.map((l) => show(l) + '\x1b[K').join('\r\n'))
+    stream.write(`\x1b[${row + 1};${show(lines[row].slice(0, col)).length + 1}H\x1b[?25h`)
+  }
+  stream.write('\x1b[?1049h\x1b[2J')
+  draw()
+  return (data) => {
+    for (const key of data.match(/\x1b[[O][A-D]|[^]/g) ?? []) {
+      const k = key.length === 3 ? key[2] : key
+      if (key === '\x18') {
+        log.edited = lines
+        stream.write('\x1b[?1049l')
+        return onExit()
+      }
+      if (key.length === 1) {
+        lines[row] = lines[row].slice(0, col) + key + lines[row].slice(col)
+        col++
+      } else if (k === 'A' && row > 0) row--
+      else if (k === 'B' && row < lines.length - 1) row++
+      else if (k === 'C') {
+        if (col < lines[row].length) col++
+        else if (row < lines.length - 1) [row, col] = [row + 1, 0]
+      } else if (k === 'D') {
+        if (col > 0) col--
+        else if (row > 0) [row, col] = [row - 1, lines[row - 1].length]
+      }
+      col = Math.min(col, lines[row].length)
+    }
+    draw()
+  }
+}
 
 function runShell(stream, state, root, log) {
   // Like bash on Debian/Ubuntu: the window title is "user@host: folder".
@@ -123,13 +162,28 @@ function runShell(stream, state, root, log) {
   stream.write(`Welcome to the My Connection test server.\r\nType "help" for commands.\r\n`)
   prompt()
   let line = ''
+  let pos = 0 // cursor, in characters from the start of the line
+  let editor = null
+  const redrawTail = () => {
+    const tail = line.slice(pos)
+    stream.write(tail + '\x1b[K' + '\b'.repeat(tail.length))
+  }
   stream.on('data', (buf) => {
-    for (const ch of buf.toString('utf8')) {
+    if (editor) return editor(buf.toString('utf8'))
+    for (const ch of buf.toString('utf8').match(/\x1b[[O][A-D]|[^]/gu) ?? []) {
       if (ch === '\r') {
         stream.write('\r\n')
         const [cmd, arg] = line.trim().split(/\s+/)
         log.commands.push(line.trim())
         line = ''
+        pos = 0
+        if (cmd === 'edit') {
+          editor = runEditor(stream, log, () => {
+            editor = null
+            prompt()
+          })
+          return
+        }
         if (cmd === 'help') stream.write(HELP + '\r\n')
         else if (cmd === 'ls') stream.write(fs.readdirSync(root).filter((f) => !f.startsWith('.')).join('  ') + '\r\n')
         else if (cmd === 'size') stream.write(`cols=${state.cols} rows=${state.rows}\r\n`)
@@ -156,23 +210,39 @@ function runShell(stream, state, root, log) {
         } else if (cmd) stream.write(`${cmd}: command not found (try "help")\r\n`)
         prompt()
       } else if (ch === '\x7f' || ch === '\b') {
-        if (line.length) {
-          line = line.slice(0, -1)
-          stream.write('\b \b')
+        if (pos > 0) {
+          line = line.slice(0, pos - 1) + line.slice(pos)
+          pos--
+          stream.write('\b')
+          redrawTail()
+        }
+      } else if (/^\x1b.[CD]$/.test(ch)) {
+        if (ch[2] === 'C' && pos < line.length) stream.write(line[pos++])
+        else if (ch[2] === 'D' && pos > 0) {
+          pos--
+          stream.write('\b')
         }
       } else if (ch === '\x15') {
-        // Ctrl+U: erase the line (cursor is always at the end here, so Ctrl+E is a no-op)
-        stream.write('\b \b'.repeat(line.length))
-        line = ''
+        // Ctrl+U: erase what is before the cursor
+        stream.write('\b'.repeat(pos))
+        line = line.slice(pos)
+        pos = 0
+        redrawTail()
       } else if (ch === '\x05') {
         // Ctrl+E: end of line
+        stream.write(line.slice(pos))
+        pos = line.length
       } else if (ch === '\x03') {
         line = ''
+        pos = 0
+        log.interrupts = (log.interrupts ?? 0) + 1
         stream.write('^C\r\n')
         prompt()
       } else if (ch >= ' ' || ch === '\t') {
-        line += ch
+        line = line.slice(0, pos) + ch + line.slice(pos)
+        pos += ch.length
         stream.write(ch)
+        if (pos < line.length) redrawTail()
       }
     }
   })

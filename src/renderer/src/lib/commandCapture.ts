@@ -38,7 +38,17 @@ export function lineEndPending(sessionId: string): boolean {
   return lineEnding.get(sessionId)?.() ?? false
 }
 
+/** Per session: where the command being typed begins. */
+const inputStarts = new Map<string, () => InputStart>()
+/** First buffer row of the line being typed, and the cell (counted from that row's start) right after the prompt. */
+export type InputStart = { row: number; cell: number } | null
+
+export function inputStart(sessionId: string): InputStart {
+  return inputStarts.get(sessionId)?.() ?? null
+}
+
 export function stopWatching(sessionId: string): void {
+  inputStarts.delete(sessionId)
   lineEnding.delete(sessionId)
   inputListeners.delete(sessionId)
 }
@@ -108,6 +118,24 @@ export function watchCommands(sessionId: string, term: Terminal): void {
     const after = b.getLine(row)?.translateToString(true, b.cursorX) ?? ''
     return { text: split.rest, prompt: split.prompt, atEnd: after === '' && !b.getLine(row + 1)?.isWrapped }
   }
+  inputStarts.set(sessionId, () => {
+    expire()
+    const input = currentInput()
+    if (!input) return null
+    const b = term.buffer.active
+    let row = b.baseY + b.cursorY
+    while (row > 0 && b.getLine(row)?.isWrapped) row--
+    // The prompt is text; count the cells it takes (wide characters take two).
+    let cell = 0
+    for (let length = 0; length < input.prompt.length; cell++) {
+      const c = b.getLine(row + Math.floor(cell / term.cols))?.getCell(cell % term.cols)
+      if (!c) return null
+      if (c.getWidth() > 0) length += c.getChars().length || 1
+    }
+    const next = b.getLine(row + Math.floor(cell / term.cols))?.getCell(cell % term.cols)
+    if (next?.getWidth() === 0) cell++
+    return { row, cell }
+  })
   lineEnding.set(sessionId, () => {
     expire()
     return queue.length > 0

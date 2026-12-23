@@ -1,4 +1,4 @@
-// App shortcuts. They use Ctrl+Shift so shell keys (Ctrl+C, Ctrl+W, Ctrl+K, Ctrl+R…) reach the terminal.
+// App shortcuts. They use Ctrl+Shift so shell keys (Ctrl+C without a selection, Ctrl+W, Ctrl+K, Ctrl+R…) reach the terminal.
 export type ShortcutAction =
   | 'palette'
   | 'newTab'

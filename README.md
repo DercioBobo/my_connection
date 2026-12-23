@@ -160,8 +160,12 @@ If `npm run dev` says the Electron binary is missing, run `npx install-electron`
 - **Command palette**: `Ctrl+Shift+P` finds hosts, open tabs, snippets and
   actions. Enter chooses; Shift+Enter runs a snippet.
 - **Copy and paste**: `Ctrl+Shift+C` / `Ctrl+Shift+V`, or right-click (copies
-  the selection if there is one, otherwise pastes). Pasting several lines asks
-  first and shows what will be pasted.
+  the selection if there is one, otherwise pastes). `Ctrl+C` also copies when
+  text is selected. Pasting several lines asks first and shows what will be
+  pasted.
+- **Click to move the cursor**: click in the command you are typing, or in the
+  text of a full-screen editor (nano, vim), and the cursor goes there. Clicks on
+  earlier output do nothing; programs that use the mouse get the click.
 - **Reconnect**: if a connection drops, the terminal text stays and a bar
   offers to reconnect. The app retries by itself with backoff (1, 2, 4, 8,
   16 s, 5 attempts) and you can cancel. It never retries after an
@@ -171,7 +175,8 @@ If `npm run dev` says the Electron binary is missing, run `npx install-electron`
 ### Keyboard shortcuts
 
 The app only uses `Ctrl+Shift` combinations (and `Ctrl+Tab`), so shell keys such
-as `Ctrl+C`, `Ctrl+W`, `Ctrl+K`, `Ctrl+R` and `Ctrl+V` always reach the server.
+as `Ctrl+W`, `Ctrl+K`, `Ctrl+R` and `Ctrl+V` always reach the server. So does
+`Ctrl+C`, unless text is selected: then it copies.
 
 | Keys | Action |
 | --- | --- |
@@ -185,6 +190,7 @@ as `Ctrl+C`, `Ctrl+W`, `Ctrl+K`, `Ctrl+R` and `Ctrl+V` always reach the server.
 | Ctrl+Shift+F | Search in the terminal |
 | Ctrl+Shift+B | Files (SFTP) panel |
 | Ctrl+Shift+H | Command history panel |
+| Ctrl+C with text selected | Copy (otherwise interrupts, as usual) |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste (also Shift+Insert to paste) |
 
 ### Try it without a server
@@ -196,7 +202,7 @@ npm run test-server
 Starts a small demo SSH server on `127.0.0.1:2222`. Log in with `demo` /
 `demo` (password) or `twofa` / `demo` + code `123456` (2FA). It is not a real
 shell: it understands `help`, `ls`, `size`, `colors`, `utf8`, `seq N`,
-`clear` and `exit`, and its SFTP folder is a temporary directory on your PC.
+`clear`, `edit` (a tiny full-screen editor) and `exit`, and its SFTP folder is a temporary directory on your PC.
 
 ## Where data is stored
 

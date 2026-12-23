@@ -1023,6 +1023,83 @@ try {
     await panel.waitFor({ timeout: 5000 })
     await shot('26-history-remembered')
   })
+
+  // Window position of a terminal cell.
+  const cellAt = async (row, col) => {
+    const box = await page.locator('.xterm-screen:visible').first().boundingBox()
+    const { cols, rows } = log.sizes.at(-1)
+    return { x: box.x + ((col + 0.5) * box.width) / cols, y: box.y + ((row + 0.5) * box.height) / rows }
+  }
+  const clickCell = async (row, col) => {
+    const p = await cellAt(row, col)
+    await page.mouse.click(p.x, p.y)
+    await wait(600)
+  }
+  const PROMPT = 'demo@test:~$ '.length
+
+  await step('a click moves the cursor inside the command being typed, never into the prompt or older lines', async () => {
+    await page.keyboard.press('Control+Shift+H')
+    await page.locator('.xterm:visible').first().click()
+    await wait(500)
+    await page.keyboard.type('clear')
+    await page.keyboard.press('Enter')
+    await wait(400)
+    await page.keyboard.type('echo one three')
+    await wait(400)
+    await clickCell(0, PROMPT + 9)
+    await page.keyboard.type('two ')
+    await clickCell(0, 2) // on the prompt: start of the command
+    await page.keyboard.type('X')
+    await clickCell(0, PROMPT + 40) // past the end: end of the command
+    await page.keyboard.type('!')
+    await clickCell(5, 3) // an empty line: nothing happens
+    await page.keyboard.type('?')
+    await page.keyboard.press('Enter')
+    await wait(400)
+    const got = log.commands.at(-1)
+    if (got !== 'Xecho one two three!?') throw new Error(`command is ${JSON.stringify(got)}`)
+  })
+
+  await step('a click moves the cursor in a full-screen editor, over short lines and tabs', async () => {
+    await page.keyboard.type('edit')
+    await page.keyboard.press('Enter')
+    await wait(500)
+    await clickCell(3, 4)
+    await page.keyboard.type('very ')
+    await wait(200)
+    await clickCell(2, 17) // "indented |with"
+    await page.keyboard.type('A')
+    await wait(200)
+    await clickCell(1, 30) // past the end of a short line
+    await page.keyboard.type('B')
+    await wait(200)
+    await clickCell(0, 6)
+    await page.keyboard.type('C')
+    await wait(200)
+    await page.keyboard.press('Control+X')
+    await until(() => log.edited, 5000, 'editor closed')
+    const expected = ['first Cline of the file', 'shortB', '\tindented Awith a tab', 'the very last line']
+    if (JSON.stringify(log.edited) !== JSON.stringify(expected)) throw new Error(`file is ${JSON.stringify(log.edited)}`)
+  })
+
+  await step('Ctrl+C copies the selected text without interrupting; pressed again it interrupts', async () => {
+    await wait(300)
+    await page.keyboard.type('clear')
+    await page.keyboard.press('Enter')
+    await wait(400)
+    await page.keyboard.type('copyme')
+    await wait(300)
+    const p = await cellAt(0, PROMPT + 2)
+    await page.mouse.dblclick(p.x, p.y)
+    const before = log.interrupts ?? 0
+    await page.keyboard.press('Control+C')
+    await wait(400)
+    const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+    if (copied !== 'copyme') throw new Error(`clipboard has ${JSON.stringify(copied)}`)
+    if ((log.interrupts ?? 0) !== before) throw new Error('the copy also interrupted')
+    await page.keyboard.press('Control+C')
+    await until(() => log.interrupts === before + 1, 5000, 'interrupt')
+  })
 } finally {
   writeFileSync(join(OUT, 'results.txt'), results.join('\n') + '\n')
   // Skip the quit confirmation (it would wait for a human): exit the app directly.
