@@ -8,12 +8,12 @@ Portuguese (PT-PT) by default, with English available in Settings.
 
 ### Use the installer
 
-`npm run dist` creates two files in `release/1.0.0/`:
+`npm run dist` creates two files in `release/1.2.0/`:
 
 | File | What it is |
 | --- | --- |
-| `My Connection-Setup-1.0.0.exe` | Installer (NSIS). Installs for the current user, so no admin rights are needed. You can choose the folder. Adds Start menu and desktop shortcuts. |
-| `My Connection-Portable-1.0.0.exe` | Single file you can run from anywhere, no install. |
+| `My Connection-Setup-1.2.0.exe` | Installer (NSIS). Installs for the current user, so no admin rights are needed. You can choose the folder. Adds Start menu and desktop shortcuts. |
+| `My Connection-Portable-1.2.0.exe` | Single file you can run from anywhere, no install. |
 
 The builds are **not code-signed**, so Windows SmartScreen may warn on first
 launch: choose *More info → Run anyway*.
