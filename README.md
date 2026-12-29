@@ -8,12 +8,12 @@ Portuguese (PT-PT) by default, with English available in Settings.
 
 ### Use the installer
 
-`npm run dist` creates two files in `release/1.2.0/`:
+`npm run dist` creates two files in `release/1.3.0/`:
 
 | File | What it is |
 | --- | --- |
-| `My Connection-Setup-1.2.0.exe` | Installer (NSIS). Installs for the current user, so no admin rights are needed. You can choose the folder. Adds Start menu and desktop shortcuts. |
-| `My Connection-Portable-1.2.0.exe` | Single file you can run from anywhere, no install. |
+| `My Connection-Setup-1.3.0.exe` | Installer (NSIS). Installs for the current user, so no admin rights are needed. You can choose the folder. Adds Start menu and desktop shortcuts. |
+| `My Connection-Portable-1.3.0.exe` | Single file you can run from anywhere, no install. |
 
 The builds are **not code-signed**, so Windows SmartScreen may warn on first
 launch: choose *More info → Run anyway*.
@@ -166,6 +166,9 @@ If `npm run dev` says the Electron binary is missing, run `npx install-electron`
 - **Click to move the cursor**: click in the command you are typing, or in the
   text of a full-screen editor (nano, vim), and the cursor goes there. Clicks on
   earlier output do nothing; programs that use the mouse get the click.
+- **Instant typing**: on slow connections the keys you type show at once, before
+  the server echoes them, and are corrected if the server answers something else.
+  Passwords are never shown this way.
 - **Reconnect**: if a connection drops, the terminal text stays and a bar
   offers to reconnect. The app retries by itself with backoff (1, 2, 4, 8,
   16 s, 5 attempts) and you can cancel. It never retries after an

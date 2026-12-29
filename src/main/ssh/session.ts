@@ -128,6 +128,7 @@ export class SshSession {
   private decoder = new StringDecoder('utf8')
   private pending = ''
   private flushTimer: NodeJS.Timeout | null = null
+  private flushNow: NodeJS.Immediate | null = null
   private unacked = 0
   private paused = false
 
@@ -365,6 +366,8 @@ export class SshSession {
 
     try {
       client.connect(config)
+      // Send each key at once instead of waiting for the previous one to be acknowledged (Nagle).
+      client.setNoDelay(true)
     } catch (err) {
       this.lastError = err
       timer.clear()
@@ -426,10 +429,24 @@ export class SshSession {
       this.stream.pause()
     }
     if (this.pending.length >= MAX_BATCH) this.flush()
-    else if (!this.flushTimer) this.flushTimer = setTimeout(() => this.flush(), BATCH_MS)
+    else if (!this.flushTimer && !this.flushNow) {
+      // Output after a pause (the echo of a key) goes out at once, together with whatever else
+      // arrived with it; what follows closely is batched.
+      this.flushNow = setImmediate(() => this.flushAndBatch())
+    }
+  }
+
+  private flushAndBatch(): void {
+    this.flush()
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
+      if (this.pending) this.flushAndBatch()
+    }, BATCH_MS)
   }
 
   private flush(): void {
+    if (this.flushNow) clearImmediate(this.flushNow)
+    this.flushNow = null
     if (this.flushTimer) {
       clearTimeout(this.flushTimer)
       this.flushTimer = null
@@ -525,6 +542,8 @@ export class SshSession {
   private teardown(): void {
     if (this.flushTimer) clearTimeout(this.flushTimer)
     this.flushTimer = null
+    if (this.flushNow) clearImmediate(this.flushNow)
+    this.flushNow = null
     const client = this.client
     this.gen++
     this.client = null

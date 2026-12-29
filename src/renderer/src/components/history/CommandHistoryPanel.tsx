@@ -4,9 +4,8 @@
 import { BookmarkPlus, Play, Search, Server, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useT } from '../../i18n'
-import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/format'
-import { focusTerminal, pasteToTerminal } from '../../lib/terminalRegistry'
+import { focusTerminal, pasteToTerminal, sendInput } from '../../lib/terminalRegistry'
 import { activeSession } from '../../store/actions'
 import { useApp } from '../../store/app'
 import { historyKey, useCommandHistory } from '../../store/commandHistory'
@@ -51,7 +50,7 @@ export function CommandHistoryPanel(): ReactNode {
 
   const run = (command: string): void => {
     if (!session || !connected) return
-    api.ssh.write(session.id, command + '\r')
+    sendInput(session.id, command + '\r')
     focusTerminal(session.id)
   }
 

@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { api } from '../lib/api'
 import { countLines } from '../lib/format'
 import { findLeaf } from '../lib/layout'
-import { clearSelection, getSelection, pasteToTerminal } from '../lib/terminalRegistry'
+import { clearSelection, getSelection, pasteToTerminal, sendInput } from '../lib/terminalRegistry'
 import { useApp } from './app'
 import { sessionTitle, useSessions, type SessionInfo } from './sessions'
 
@@ -76,7 +76,7 @@ export function insertSnippet(command: string): void {
 export function runSnippet(command: string): void {
   const s = activeSession()
   if (!s || s.status !== 'connected') return
-  api.ssh.write(s.id, command.replace(/\r?\n/g, '\r') + '\r')
+  sendInput(s.id, command.replace(/\r?\n/g, '\r') + '\r')
 }
 
 export function activeTargetName(): string | null {

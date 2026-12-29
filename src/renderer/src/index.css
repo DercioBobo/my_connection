@@ -176,6 +176,17 @@
 .term-host .xterm .xterm-viewport {
   background-color: transparent !important;
 }
+.term-host .local-echo {
+  position: absolute;
+  z-index: 5;
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+  transition: none !important;
+}
+.term-host .local-echo > span {
+  flex: none;
+}
 .term-host .xterm-viewport::-webkit-scrollbar-thumb {
   background-color: rgba(128, 128, 128, 0.4);
 }

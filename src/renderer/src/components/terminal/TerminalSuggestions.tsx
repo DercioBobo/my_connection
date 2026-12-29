@@ -17,10 +17,9 @@ import {
 } from '../../../../shared/pathComplete'
 import { acceptKeys, suggest, suggestSnippets } from '../../../../shared/suggest'
 import { useT } from '../../i18n'
-import { api } from '../../lib/api'
 import { onInput, type InputState, lineEndPending } from '../../lib/commandCapture'
 import { homeDir, listDir } from '../../lib/remoteDirs'
-import { cursorRect, focusTerminal, setKeyInterceptor, shellCwd } from '../../lib/terminalRegistry'
+import { cursorRect, focusTerminal, sendInput, setKeyInterceptor, shellCwd } from '../../lib/terminalRegistry'
 import { useApp } from '../../store/app'
 import { historyKey, useCommandHistory } from '../../store/commandHistory'
 import type { SessionInfo } from '../../store/sessions'
@@ -133,7 +132,7 @@ export function TerminalSuggestions({ session, active }: { session: SessionInfo;
   const accept = (index: number): void => {
     const s = items[index]
     if (!s || !input) return
-    api.ssh.write(session.id, acceptKeys(s.command))
+    sendInput(session.id, acceptKeys(s.command))
     setSelectedKey(null)
     // A folder keeps the list open for what is inside it; anything else is done.
     if (!s.entry?.isDir) setDismissed(s.command)

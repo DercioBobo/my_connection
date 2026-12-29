@@ -8,6 +8,7 @@ import { Terminal, type ITheme } from '@xterm/xterm'
 import { api } from './api'
 import { enableClickToMove } from './clickToMove'
 import { stopWatching, watchCommands } from './commandCapture'
+import { enableLocalEcho, noteDirectInput, stopLocalEcho } from './localEcho'
 import { forgetSession } from './remoteDirs'
 import { matchShortcut } from './shortcuts'
 
@@ -166,7 +167,8 @@ export function createTerminal(sessionId: string, opts: TermOptions): void {
   })
   term.onData((data) => api.ssh.write(sessionId, data))
   watchCommands(sessionId, term)
-  enableClickToMove(sessionId, term, el, (data) => api.ssh.write(sessionId, data))
+  enableLocalEcho(sessionId, term)
+  enableClickToMove(sessionId, term, el, (data) => sendInput(sessionId, data))
   term.onTitleChange((title) => titleListener(sessionId, title))
   term.parser.registerOscHandler(7, (data) => {
     try {
@@ -261,6 +263,12 @@ export function clearSelection(sessionId: string): void {
   entries.get(sessionId)?.term.clearSelection()
 }
 
+/** Sends keys to the shell without going through the terminal. */
+export function sendInput(sessionId: string, data: string): void {
+  noteDirectInput(sessionId)
+  api.ssh.write(sessionId, data)
+}
+
 /** Pastes like a user would (bracketed paste aware). */
 export function pasteToTerminal(sessionId: string, text: string): void {
   entries.get(sessionId)?.term.paste(text)
@@ -301,6 +309,7 @@ export function disposeTerminal(sessionId: string): void {
   entries.delete(sessionId)
   interceptors.delete(sessionId)
   stopWatching(sessionId)
+  stopLocalEcho(sessionId)
   reportedCwd.delete(sessionId)
   forgetSession(sessionId)
   entry.observer?.disconnect()
